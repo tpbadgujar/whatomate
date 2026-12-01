@@ -1,12 +1,13 @@
 package handlers
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -936,34 +937,15 @@ func (a *App) UploadCampaignMedia(r *fastglue.Request) error {
 	})
 }
 
-// saveCampaignMedia saves uploaded media locally for preview
+// saveCampaignMedia saves uploaded media to object storage (when configured) or locally for preview
 func (a *App) saveCampaignMedia(campaignID string, data []byte, mimeType string) (string, error) {
-	// Determine file extension
 	ext := getExtensionFromMimeType(mimeType)
 	if ext == "" {
 		ext = ".bin"
 	}
 
-	// Create campaigns media directory
-	subdir := "campaigns"
-	if err := a.ensureMediaDir(subdir); err != nil {
-		return "", fmt.Errorf("failed to create media directory: %w", err)
-	}
-
-	// Generate filename using campaign ID
 	filename := campaignID + ext
-	filePath := filepath.Join(a.getMediaStoragePath(), subdir, filename)
-
-	// Save file
-	if err := os.WriteFile(filePath, data, 0644); err != nil {
-		return "", fmt.Errorf("failed to save media file: %w", err)
-	}
-
-	// Return relative path for storage
-	relativePath := filepath.Join(subdir, filename)
-	a.Log.Info("Campaign media saved locally", "path", relativePath, "size", len(data))
-
-	return relativePath, nil
+	return a.saveMediaBytes(context.Background(), "campaigns", filename, mimeType, data)
 }
 
 // ServeCampaignMedia serves campaign media files for preview
@@ -991,45 +973,19 @@ func (a *App) ServeCampaignMedia(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusNotFound, "No media found", nil, "")
 	}
 
-	// Security: prevent directory traversal and symlink attacks
-	filePath := filepath.Clean(campaign.HeaderMediaLocalPath)
-	baseDir, err := filepath.Abs(a.getMediaStoragePath())
+	data, err := a.readMediaBytes(r.RequestCtx, campaign.HeaderMediaLocalPath)
 	if err != nil {
-		a.Log.Error("Storage configuration error", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Storage configuration error", nil, "")
-	}
-	fullPath, err := filepath.Abs(filepath.Join(baseDir, filePath))
-	if err != nil || !strings.HasPrefix(fullPath, baseDir+string(os.PathSeparator)) {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid file path", nil, "")
-	}
-
-	// Reject symlinks
-	info, err := os.Lstat(fullPath)
-	if err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusNotFound, "File not found", nil, "")
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid file path", nil, "")
-	}
-
-	// Read file
-	data, err := os.ReadFile(fullPath)
-	if err != nil {
-		a.Log.Error("Failed to read media file", "path", fullPath, "error", err)
+		if errors.Is(err, errInvalidMediaPath) {
+			return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid file path", nil, "")
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			return r.SendErrorEnvelope(fasthttp.StatusNotFound, "File not found", nil, "")
+		}
+		a.Log.Error("Failed to read media file", "path", campaign.HeaderMediaLocalPath, "error", err)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to read file", nil, "")
 	}
 
-	// Use stored mime type or determine from extension
-	contentType := campaign.HeaderMediaMimeType
-	if contentType == "" {
-		ext := strings.ToLower(filepath.Ext(filePath))
-		contentType = getMimeTypeFromExtension(ext)
-	}
-
-	r.RequestCtx.Response.Header.Set("Content-Type", contentType)
-	r.RequestCtx.Response.Header.Set("Cache-Control", "private, max-age=3600")
-	r.RequestCtx.SetBody(data)
-
+	serveMediaBytes(r, campaign.HeaderMediaLocalPath, campaign.HeaderMediaMimeType, data)
 	return nil
 }
 

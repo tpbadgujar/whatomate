@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -915,51 +914,24 @@ func (a *App) SendMediaMessage(r *fastglue.Request) error {
 	return r.SendEnvelope(response)
 }
 
-// saveMediaLocally saves media data to local storage and returns the relative path
+// saveMediaLocally saves media data to object storage (when configured) or local storage
+// and returns the relative path/key.
 func (a *App) saveMediaLocally(data []byte, mimeType, filename string) (string, error) {
-	// Determine subdirectory based on MIME type
-	var subdir string
-	switch {
-	case strings.HasPrefix(mimeType, "image/"):
-		subdir = "images"
-	case strings.HasPrefix(mimeType, "video/"):
-		subdir = "videos"
-	case strings.HasPrefix(mimeType, "audio/"):
-		subdir = "audio"
-	default:
-		subdir = "documents"
-	}
+	subdir := mediaSubdirFromMimeType(mimeType)
 
-	// Ensure directory exists
-	if err := a.ensureMediaDir(subdir); err != nil {
-		return "", fmt.Errorf("failed to create media directory: %w", err)
-	}
-
-	// Get extension from MIME type or filename
+	// Get extension from MIME type or sanitized filename extension
 	ext := getExtensionFromMimeType(mimeType)
 	if ext == "" {
-		// Try to get from filename
-		if dotIdx := strings.LastIndex(filename, "."); dotIdx >= 0 {
-			ext = filename[dotIdx:]
+		rawExt := strings.ToLower(filepath.Ext(filepath.Base(filename)))
+		if strings.HasPrefix(rawExt, ".") && len(rawExt) > 1 && len(rawExt) <= 10 && !strings.ContainsAny(rawExt[1:], "/\\.") {
+			ext = rawExt
 		} else {
 			ext = ".bin"
 		}
 	}
 
-	// Generate unique filename
 	newFilename := uuid.New().String() + ext
-	filePath := filepath.Join(a.getMediaStoragePath(), subdir, newFilename)
-
-	// Save file
-	if err := os.WriteFile(filePath, data, 0644); err != nil {
-		return "", fmt.Errorf("failed to save media file: %w", err)
-	}
-
-	// Return relative path
-	relativePath := filepath.Join(subdir, newFilename)
-	a.Log.Info("Media saved locally", "path", relativePath, "size", len(data))
-
-	return relativePath, nil
+	return a.saveMediaBytes(context.Background(), subdir, newFilename, mimeType, data)
 }
 
 // SendReactionRequest represents a request to send a reaction

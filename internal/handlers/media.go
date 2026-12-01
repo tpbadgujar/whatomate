@@ -1,11 +1,15 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/shridarpatil/whatomate/internal/models"
@@ -113,34 +117,182 @@ func (a *App) DownloadAndSaveMedia(ctx context.Context, mediaID string, mimeType
 	filename := uuid.New().String() + ext
 
 	// Determine subdirectory based on media type
-	var subdir string
+	subdir := mediaSubdirFromMimeType(mimeType)
+
+	return a.saveMediaBytes(ctx, subdir, filename, mimeType, data)
+}
+
+// mediaSubdirFromMimeType maps a MIME type to its storage subdirectory.
+func mediaSubdirFromMimeType(mimeType string) string {
 	switch {
 	case strings.HasPrefix(mimeType, "image/"):
-		subdir = "images"
+		return "images"
 	case strings.HasPrefix(mimeType, "video/"):
-		subdir = "videos"
+		return "videos"
 	case strings.HasPrefix(mimeType, "audio/"):
-		subdir = "audio"
+		return "audio"
 	default:
-		subdir = "documents"
+		return "documents"
+	}
+}
+
+// saveMediaBytes stores media bytes in S3/Cloudflare R2 when configured,
+// or on local disk under getMediaStoragePath() otherwise.
+func (a *App) saveMediaBytes(ctx context.Context, subdir, filename, contentType string, data []byte) (string, error) {
+	if subdir == "" || strings.ContainsAny(subdir, "/\\") || subdir == "." || subdir == ".." {
+		return "", fmt.Errorf("invalid media subdirectory %q", subdir)
+	}
+	if filename == "" || strings.ContainsAny(filename, "/\\") || filename == "." || filename == ".." {
+		return "", fmt.Errorf("invalid media filename %q", filename)
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
 	}
 
-	// Ensure directory exists
+	relativeKey := path.Join(subdir, filename)
+
+	if a.S3Client != nil {
+		uploadCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := a.S3Client.Upload(uploadCtx, relativeKey, bytes.NewReader(data), contentType); err != nil {
+			return "", fmt.Errorf("failed to upload media to object storage: %w", err)
+		}
+		a.Log.Info("Media uploaded to object storage", "key", relativeKey, "size", len(data))
+		return relativeKey, nil
+	}
+
 	if err := a.ensureMediaDir(subdir); err != nil {
 		return "", fmt.Errorf("failed to create media directory: %w", err)
 	}
 
-	// Save file
 	filePath := filepath.Join(a.getMediaStoragePath(), subdir, filename)
-	if err := os.WriteFile(filePath, data, 0644); err != nil {
+	if err := os.WriteFile(filePath, data, 0600); err != nil {
 		return "", fmt.Errorf("failed to save media file: %w", err)
 	}
 
-	// Return relative path for storage in database
 	relativePath := filepath.Join(subdir, filename)
 	a.Log.Info("Media saved", "path", relativePath, "size", len(data))
-
 	return relativePath, nil
+}
+
+// readLocalMediaSafe reads a relative media path from local storage while blocking
+// directory traversal and symlink attacks.
+func (a *App) readLocalMediaSafe(relativePath string) ([]byte, error) {
+	cleaned := filepath.Clean(relativePath)
+	baseDir, err := filepath.Abs(a.getMediaStoragePath())
+	if err != nil {
+		return nil, fmt.Errorf("storage configuration error: %w", err)
+	}
+	fullPath, err := filepath.Abs(filepath.Join(baseDir, cleaned))
+	if err != nil || !strings.HasPrefix(fullPath, baseDir+string(os.PathSeparator)) {
+		return nil, errInvalidMediaPath
+	}
+
+	info, err := os.Lstat(fullPath)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil, errInvalidMediaPath
+	}
+
+	return os.ReadFile(fullPath)
+}
+
+var errInvalidMediaPath = errors.New("invalid file path")
+
+// readMediaBytes reads media from S3/Cloudflare R2 (when configured, with safe local fallback
+// for pre-existing local files) or from local disk.
+func (a *App) readMediaBytes(ctx context.Context, relativePath string) ([]byte, error) {
+	// Reject traversal segments regardless of storage backend
+	normalized := strings.ReplaceAll(strings.TrimSpace(relativePath), "\\", "/")
+	if normalized == "" || strings.HasPrefix(normalized, "/") {
+		return nil, errInvalidMediaPath
+	}
+	for _, seg := range strings.Split(normalized, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return nil, errInvalidMediaPath
+		}
+	}
+
+	if a.S3Client != nil {
+		dlCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		data, err := a.S3Client.Download(dlCtx, normalized)
+		if err == nil {
+			return data, nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		// Fall back to local disk in case the file predates S3/R2 enablement
+		localData, localErr := a.readLocalMediaSafe(relativePath)
+		if localErr == nil {
+			return localData, nil
+		}
+		return nil, err
+	}
+
+	return a.readLocalMediaSafe(relativePath)
+}
+
+// serveMediaBytes writes media bytes with security headers (nosniff, private cache,
+// and attachment disposition for non-previewable/unknown types).
+func serveMediaBytes(r *fastglue.Request, relativePath, overrideMimeType string, data []byte) {
+	contentType := overrideMimeType
+	if contentType == "" {
+		ext := strings.ToLower(filepath.Ext(relativePath))
+		contentType = contentTypeFromExtension(ext)
+	}
+
+	r.RequestCtx.Response.Header.Set("Content-Type", contentType)
+	r.RequestCtx.Response.Header.Set("X-Content-Type-Options", "nosniff")
+	r.RequestCtx.Response.Header.Set("Cache-Control", "private, max-age=3600")
+	if contentType == "application/octet-stream" || strings.HasPrefix(contentType, "text/html") || strings.Contains(contentType, "svg") {
+		r.RequestCtx.Response.Header.Set("Content-Disposition", "attachment")
+	}
+	r.RequestCtx.SetBody(data)
+}
+
+func contentTypeFromExtension(ext string) string {
+	switch ext {
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".png":
+		return "image/png"
+	case ".gif":
+		return "image/gif"
+	case ".webp":
+		return "image/webp"
+	case ".mp4":
+		return "video/mp4"
+	case ".3gp":
+		return "video/3gpp"
+	case ".mp3":
+		return "audio/mpeg"
+	case ".aac":
+		return "audio/aac"
+	case ".m4a":
+		return "audio/mp4"
+	case ".ogg":
+		return "audio/ogg"
+	case ".amr":
+		return "audio/amr"
+	case ".pdf":
+		return "application/pdf"
+	case ".doc":
+		return "application/msword"
+	case ".docx":
+		return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	case ".xls":
+		return "application/vnd.ms-excel"
+	case ".xlsx":
+		return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	case ".txt":
+		return "text/plain"
+	default:
+		return "application/octet-stream"
+	}
 }
 
 // ServeMedia serves media files from local storage
@@ -192,77 +344,18 @@ func (a *App) ServeMedia(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusNotFound, "No media found", nil, "")
 	}
 
-	// Security: prevent directory traversal and symlink attacks
-	filePath := filepath.Clean(message.MediaURL)
-	baseDir, err := filepath.Abs(a.getMediaStoragePath())
+	data, err := a.readMediaBytes(r.RequestCtx, message.MediaURL)
 	if err != nil {
-		a.Log.Error("Storage configuration error", "error", err)
-		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Storage configuration error", nil, "")
-	}
-	fullPath, err := filepath.Abs(filepath.Join(baseDir, filePath))
-	if err != nil || !strings.HasPrefix(fullPath, baseDir+string(os.PathSeparator)) {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid file path", nil, "")
-	}
-
-	// Reject symlinks
-	info, err := os.Lstat(fullPath)
-	if err != nil {
-		return r.SendErrorEnvelope(fasthttp.StatusNotFound, "File not found", nil, "")
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid file path", nil, "")
-	}
-
-	// Read file
-	data, err := os.ReadFile(fullPath)
-	if err != nil {
-		a.Log.Error("Failed to read media file", "path", fullPath, "error", err)
+		if errors.Is(err, errInvalidMediaPath) {
+			return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid file path", nil, "")
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			return r.SendErrorEnvelope(fasthttp.StatusNotFound, "File not found", nil, "")
+		}
+		a.Log.Error("Failed to read media file", "path", message.MediaURL, "error", err)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to read file", nil, "")
 	}
 
-	// Determine content type from extension
-	ext := strings.ToLower(filepath.Ext(filePath))
-	contentType := "application/octet-stream"
-	switch ext {
-	case ".jpg", ".jpeg":
-		contentType = "image/jpeg"
-	case ".png":
-		contentType = "image/png"
-	case ".gif":
-		contentType = "image/gif"
-	case ".webp":
-		contentType = "image/webp"
-	case ".mp4":
-		contentType = "video/mp4"
-	case ".3gp":
-		contentType = "video/3gpp"
-	case ".mp3":
-		contentType = "audio/mpeg"
-	case ".aac":
-		contentType = "audio/aac"
-	case ".m4a":
-		contentType = "audio/mp4"
-	case ".ogg":
-		contentType = "audio/ogg"
-	case ".amr":
-		contentType = "audio/amr"
-	case ".pdf":
-		contentType = "application/pdf"
-	case ".doc":
-		contentType = "application/msword"
-	case ".docx":
-		contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-	case ".xls":
-		contentType = "application/vnd.ms-excel"
-	case ".xlsx":
-		contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-	case ".txt":
-		contentType = "text/plain"
-	}
-
-	r.RequestCtx.Response.Header.Set("Content-Type", contentType)
-	r.RequestCtx.Response.Header.Set("Cache-Control", "private, max-age=3600") // Cache for 1 hour, private
-	r.RequestCtx.SetBody(data)
-
+	serveMediaBytes(r, message.MediaURL, "", data)
 	return nil
 }

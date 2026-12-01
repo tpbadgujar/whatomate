@@ -1,7 +1,13 @@
 package storage_test
 
 import (
+	"bytes"
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -64,4 +70,68 @@ func TestNewS3Client_UsesDefaultCredentialChain(t *testing.T) {
 	url, err := c.GetPresignedURL(context.Background(), "recordings/1.wav", 15*time.Minute)
 	require.NoError(t, err)
 	assert.Contains(t, url, "AKIAFROMENV")
+}
+
+func TestS3Client_RejectsTraversalKeys(t *testing.T) {
+	c, err := storage.NewS3Client(&config.StorageConfig{
+		S3Bucket: "b",
+		S3Region: "auto",
+		S3Key:    "k",
+		S3Secret: "s",
+	})
+	require.NoError(t, err)
+
+	for _, badKey := range []string{"", " ", "../secret", "images/../secret.png", "images/./a.png", "/"} {
+		require.Error(t, c.Upload(context.Background(), badKey, bytes.NewReader([]byte("x")), "text/plain"))
+		_, dlErr := c.Download(context.Background(), badKey)
+		require.Error(t, dlErr)
+	}
+}
+
+func TestS3Client_UploadAndDownload(t *testing.T) {
+	var mu sync.Mutex
+	objects := map[string][]byte{}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.Method {
+		case http.MethodPut:
+			body, err := io.ReadAll(r.Body)
+			require.NoError(t, err)
+			objects[r.URL.Path] = body
+			w.WriteHeader(http.StatusOK)
+		case http.MethodGet:
+			data, ok := objects[r.URL.Path]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(data)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	defer srv.Close()
+
+	t.Setenv("AWS_ENDPOINT_URL_S3", srv.URL)
+
+	c, err := storage.NewS3Client(&config.StorageConfig{
+		S3Bucket: "whatomate-media",
+		S3Region: "auto",
+		S3Key:    "r2key",
+		S3Secret: "r2secret",
+	})
+	require.NoError(t, err)
+
+	payload := []byte("hello-cloudflare-r2")
+	require.NoError(t, c.Upload(context.Background(), "images/test.png", bytes.NewReader(payload), "image/png"))
+
+	got, err := c.Download(context.Background(), "images/test.png")
+	require.NoError(t, err)
+	assert.Equal(t, payload, got)
+
+	_, err = c.Download(context.Background(), "images/missing.png")
+	require.ErrorIs(t, err, os.ErrNotExist)
 }

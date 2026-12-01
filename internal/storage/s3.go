@@ -2,14 +2,20 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/shridarpatil/whatomate/internal/config"
 )
 
@@ -44,18 +50,78 @@ func NewS3Client(cfg *config.StorageConfig) (*S3Client, error) {
 		return nil, fmt.Errorf("load aws config: %w", err)
 	}
 
-	return &S3Client{client: s3.NewFromConfig(awsCfg), bucket: cfg.S3Bucket}, nil
+	client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
+		// Custom S3-compatible endpoints (e.g. Cloudflare R2, MinIO) require path-style
+		// addressing to avoid bucket-subdomain TLS mismatches.
+		if awsCfg.BaseEndpoint != nil && *awsCfg.BaseEndpoint != "" {
+			o.UsePathStyle = true
+		}
+	})
+
+	return &S3Client{client: client, bucket: cfg.S3Bucket}, nil
 }
 
-// Upload uploads a file to S3 at the given key.
+// maxDownloadBytes caps S3/R2 object reads at 100 MB (WhatsApp's max document size).
+const maxDownloadBytes = 100 << 20
+
+// sanitizeObjectKey validates and normalizes an S3/R2 object key.
+func sanitizeObjectKey(key string) (string, error) {
+	cleaned := strings.TrimPrefix(strings.ReplaceAll(strings.TrimSpace(key), "\\", "/"), "/")
+	if cleaned == "" {
+		return "", errors.New("empty object key")
+	}
+	for _, seg := range strings.Split(cleaned, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return "", fmt.Errorf("invalid object key %q", key)
+		}
+	}
+	return cleaned, nil
+}
+
+// Upload uploads a file to S3/R2 at the given key.
 func (s *S3Client) Upload(ctx context.Context, key string, body io.Reader, contentType string) error {
-	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+	cleanKey, err := sanitizeObjectKey(key)
+	if err != nil {
+		return err
+	}
+	_, err = s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(s.bucket),
-		Key:         aws.String(key),
+		Key:         aws.String(cleanKey),
 		Body:        body,
 		ContentType: aws.String(contentType),
 	})
 	return err
+}
+
+// Download fetches an object from S3/R2. Returns os.ErrNotExist if the object does not exist.
+func (s *S3Client) Download(ctx context.Context, key string) ([]byte, error) {
+	cleanKey, err := sanitizeObjectKey(key)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(cleanKey),
+	})
+	if err != nil {
+		var noSuchKey *types.NoSuchKey
+		var respErr *awshttp.ResponseError
+		if errors.As(err, &noSuchKey) || (errors.As(err, &respErr) && respErr.HTTPStatusCode() == http.StatusNotFound) {
+			return nil, fmt.Errorf("object %q not found: %w", cleanKey, os.ErrNotExist)
+		}
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxDownloadBytes {
+		return nil, fmt.Errorf("object %q exceeds max size (%d bytes)", cleanKey, maxDownloadBytes)
+	}
+	return data, nil
 }
 
 // GetPresignedURL returns a time-limited download URL for the given S3 key.
