@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/services/api'
 import { toast } from '@/lib/toast'
-import { MessageSquare } from '@/lib/icons'
+import { MessageSquare, Eye, EyeOff } from '@/lib/icons'
 
 const { t } = useI18n()
 
@@ -25,6 +25,7 @@ const authStore = useAuthStore()
 
 const email = ref('')
 const password = ref('')
+const showPassword = ref(false)
 const isLoading = ref(false)
 const ssoProviders = ref<SSOProvider[]>([])
 
@@ -110,12 +111,12 @@ const initiateSSO = (provider: string) => {
               <span class="status-dot" data-state="online"></span>
               {{ $t('nav.chat') }}
             </span>
-            <small style="color: #7c8d84; font-family: var(--font-mono);">WhatsApp Business</small>
+            <small style="color: #7c8d84;">WhatsApp Business</small>
           </div>
           <div class="vstack gap-2" style="font-size: 0.8125rem; color: #9aa8a1;">
             <div class="hstack justify-between">
               <span>{{ $t('nav.chatbot') }}</span>
-              <span style="color: #34d399;">{{ $t('nav.flows') }}</span>
+              <span style="color: #c7d2cc;">{{ $t('nav.flows') }}</span>
             </div>
             <div class="hstack justify-between">
               <span>{{ $t('nav.campaigns') }}</span>
@@ -139,7 +140,6 @@ const initiateSSO = (provider: string) => {
               <MessageSquare :size="20" />
             </span>
             <h2>{{ $t('auth.signIn') }}</h2>
-            <p class="text-light">{{ $t('auth.welcomeSubtitle') }}</p>
           </header>
 
           <form @submit.prevent="handleLogin">
@@ -156,14 +156,25 @@ const initiateSSO = (provider: string) => {
             </label>
             <label data-field>
               {{ $t('auth.password') }}
-              <input
-                id="password"
-                v-model="password"
-                type="password"
-                :placeholder="$t('auth.passwordPlaceholder')"
-                :disabled="isLoading"
-                autocomplete="current-password"
-              />
+              <div class="password-field">
+                <input
+                  id="password"
+                  v-model="password"
+                  :type="showPassword ? 'text' : 'password'"
+                  :placeholder="$t('auth.passwordPlaceholder')"
+                  :disabled="isLoading"
+                  autocomplete="current-password"
+                />
+                <button
+                  type="button"
+                  class="ghost icon small"
+                  :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                  @click="showPassword = !showPassword"
+                >
+                  <EyeOff v-if="showPassword" :size="16" aria-hidden="true" />
+                  <Eye v-else :size="16" aria-hidden="true" />
+                </button>
+              </div>
             </label>
             <button type="submit" class="w-100" :disabled="isLoading" :aria-busy="isLoading">
               {{ $t('auth.signIn') }}

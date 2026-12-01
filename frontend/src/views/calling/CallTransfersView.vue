@@ -99,7 +99,7 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col h-full">
-    <PageHeader :title="t('callTransfers.title')">
+    <PageHeader :title="t('callTransfers.title')" :description="t('calling.callLogsDesc')">
       <template #actions>
         <button type="button" class="outline small" @click="store.fetchWaitingTransfers(); fetchHistory()">
           <RefreshCw :size="16" />

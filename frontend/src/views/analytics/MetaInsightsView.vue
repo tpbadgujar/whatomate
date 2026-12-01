@@ -740,7 +740,6 @@ function callTiles(group: { currency: string; agg: ReturnType<typeof aggregateCa
                     :labels="messagingChart.labels"
                     :series="messagingChart.series"
                     :height="320"
-                    :caption="$t('metaInsights.messageDeliveryOverTime')"
                   />
                   <div v-else data-empty><span>{{ $t('metaInsights.noDataForPeriod') }}</span></div>
                 </article>

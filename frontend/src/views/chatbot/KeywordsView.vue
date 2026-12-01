@@ -126,6 +126,7 @@ const emptyDescription = computed(() => {
   <div class="flex flex-col h-full">
     <PageHeader
       :title="$t('keywords.title')"
+      :description="$t('chatbot.subtitle')"
       :icon="Key"
       :breadcrumbs="[{ label: $t('keywords.backToChatbot'), href: '/chatbot' }, { label: $t('nav.keywords') }]"
     >

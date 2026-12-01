@@ -301,18 +301,20 @@ const syncDisabledReason = computed(() =>
         >
           <template #cell-name="{ item: template }">
             <RouterLink :to="`/templates/${template.id}`"><strong>{{ template.display_name || template.name }}</strong></RouterLink>
-            <small class="text-light block"><code>{{ template.name }}</code></small>
+            <small v-if="template.display_name && template.display_name !== template.name" class="text-light block"><code>{{ template.name }}</code></small>
           </template>
           <template #cell-category="{ item: template }">
             <span class="badge" data-label>{{ humanize(template.category) }}</span>
           </template>
           <template #cell-status="{ item: template }">
-            <span class="badge" :data-status="templateTone(template.status)">{{ humanize(template.status) }}</span>
-            <small v-if="template.status === 'REJECTED'" class="text-light block">{{ $t('templates.rejectedHint') }}</small>
-            <small v-else-if="template.status === 'PENDING'" class="text-light block">{{ $t('templates.pendingHint') }}</small>
-            <small v-else-if="hasQuality(template.quality_rating)" class="text-light block">
-              {{ $t('templates.qualityRating') }}: {{ getQualityRatingLabel(template.quality_rating, t) }}
-            </small>
+            <div class="vstack gap-1 items-start">
+              <span class="badge" :data-status="templateTone(template.status)">{{ humanize(template.status) }}</span>
+              <small v-if="template.status === 'REJECTED'" class="text-light">{{ $t('templates.rejectedHint') }}</small>
+              <small v-else-if="template.status === 'PENDING'" class="text-light">{{ $t('templates.pendingHint') }}</small>
+              <small v-else-if="hasQuality(template.quality_rating)" class="text-light">
+                {{ $t('templates.qualityRating') }}: {{ getQualityRatingLabel(template.quality_rating, t) }}
+              </small>
+            </div>
           </template>
           <template #cell-language="{ item: template }">
             <span class="text-light">{{ getLanguageName(template.language) }}</span>

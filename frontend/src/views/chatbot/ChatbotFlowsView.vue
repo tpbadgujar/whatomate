@@ -185,7 +185,7 @@ async function confirmDeleteFlow() {
             </div>
           </template>
           <template #cell-steps_count="{ item: flow }">
-            <span class="text-light">{{ flow.steps_count }}</span>
+            <span class="text-light">{{ (flow as any).steps_count ?? (flow as any).nodes?.length ?? '—' }}</span>
           </template>
           <template #cell-status="{ item: flow }">
             <label class="hstack gap-2">

@@ -61,7 +61,7 @@ import ConversationNotes from '@/components/chat/ConversationNotes.vue'
 import CallButton from '@/components/calling/CallButton.vue'
 import { useNotesStore } from '@/stores/notes'
 import { useHeaderMedia } from '@/composables/useHeaderMedia'
-import { CreateContactDialog } from '@/components/shared'
+import { CreateContactDialog, SearchInput } from '@/components/shared'
 import HeaderMediaUpload from '@/components/shared/HeaderMediaUpload.vue'
 
 const { t } = useI18n()
@@ -1648,41 +1648,38 @@ async function sendMediaMessage() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 gap-4 p-4">
+  <div class="flex h-full min-h-0">
     <!-- Contacts List -->
-    <article v-show="!isNarrow || !contactsStore.currentContact" data-testid="contacts" class="card p-4 flex flex-col min-h-0 gap-2 chat-col">
+    <article v-show="!isNarrow || !contactsStore.currentContact" data-testid="contacts" class="flex flex-col min-h-0 gap-2 chat-col p-4" style="background-color: var(--card); border-inline-end: 1px solid var(--border);">
       <!-- Search Header -->
       <div class="vstack gap-2 shrink-0">
         <div class="flex items-center gap-1">
-          <input
+          <SearchInput
             v-model="contactsStore.searchQuery"
-            type="search"
-            class="flex-1 min-w-0"
-            :placeholder="$t('chat.searchContacts') + '...'"
-            :aria-label="$t('chat.searchContacts')"
+            :placeholder="$t('chat.searchContacts')"
           />
           <!-- Add Contact -->
           <button
             v-if="canWriteContacts"
             type="button"
-            class="ghost small icon shrink-0"
+            class="outline small icon shrink-0"
             :title="$t('chat.addContact')"
             :aria-label="$t('chat.addContact')"
             @click="openAddContactDialog"
           >
-            <UserPlus />
+            <UserPlus :size="15" />
           </button>
           <!-- Tag Filter -->
           <ot-dropdown>
             <button
               type="button"
-              class="shrink-0 small"
-              :class="contactsStore.selectedTags.length > 0 ? 'outline' : 'ghost'"
+              class="shrink-0 small icon"
+              :class="contactsStore.selectedTags.length > 0 ? 'outline' : 'outline'"
               :popovertarget="tagFilterId"
               :title="$t('chat.filterByTags')"
               :aria-label="$t('chat.filterByTags')"
             >
-              <Filter />
+              <Filter :size="15" />
               <span v-if="contactsStore.selectedTags.length > 0" class="badge">{{ contactsStore.selectedTags.length }}</span>
             </button>
             <div :id="tagFilterId" popover class="picker">
@@ -2435,7 +2432,8 @@ async function sendMediaMessage() {
                 ref="messageInputRef"
                 v-model="messageInput"
                 class="flex-1 min-w-0 min-h-0"
-                :placeholder="$t('chat.typeMessage') + '...'"
+                style="resize: none; min-height: 2.375rem; height: 2.375rem; padding-block: 0.5rem;"
+                :placeholder="$t('chat.typeMessage')"
                 :aria-label="$t('chat.typeMessage')"
                 rows="1"
                 @keydown.enter.exact.prevent="sendMessage"

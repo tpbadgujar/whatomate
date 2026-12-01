@@ -432,4 +432,62 @@ router.beforeEach(async (to, _from, next) => {
   next()
 })
 
+const routeTitles: Record<string, string> = {
+  login: 'Sign in',
+  register: 'Create account',
+  dashboard: 'Dashboard',
+  'chat-conversation': 'Chat',
+  profile: 'Profile',
+  templates: 'Message templates',
+  'template-detail': 'Template',
+  flows: 'WhatsApp flows',
+  campaigns: 'Campaigns',
+  'campaign-detail': 'Campaign',
+  chatbot: 'Chatbot overview',
+  'chatbot-keywords': 'Keyword rules',
+  'keyword-detail': 'Keyword rule',
+  'chatbot-flows': 'Bot flows',
+  'chatbot-flow-new': 'New bot flow',
+  'chatbot-flow-edit': 'Edit bot flow',
+  'chatbot-ai': 'AI contexts',
+  'ai-context-detail': 'AI context',
+  'chatbot-transfers': 'Handover to agents',
+  'agent-analytics': 'Agent analytics',
+  'meta-insights': 'Meta insights',
+  settings: 'Settings',
+  'chatbot-settings': 'Chatbot settings',
+  accounts: 'WhatsApp accounts',
+  'account-detail': 'WhatsApp account',
+  'canned-responses': 'Canned responses',
+  'canned-response-detail': 'Canned response',
+  contacts: 'Contacts',
+  'contact-detail': 'Contact',
+  tags: 'Tags',
+  users: 'Users',
+  'user-detail': 'User',
+  roles: 'Roles',
+  'role-detail': 'Role',
+  teams: 'Teams',
+  'team-detail': 'Team',
+  'api-keys': 'API keys',
+  'api-key-detail': 'API key',
+  webhooks: 'Webhooks',
+  'webhook-detail': 'Webhook',
+  'sso-settings': 'Single sign-on',
+  'custom-actions': 'Custom actions',
+  'audit-logs': 'Audit logs',
+  'audit-log-detail': 'Audit log',
+  'call-logs': 'Call logs',
+  'ivr-flows': 'IVR flows',
+  'ivr-flow-editor': 'IVR flow editor',
+  'call-transfers': 'Call transfers',
+}
+
+router.afterEach((to) => {
+  const branding: { name?: string } = (window as any).__BRANDING__ ?? {}
+  const appName = branding.name || 'Whatomate'
+  const pageTitle = to.name ? routeTitles[String(to.name)] : undefined
+  document.title = pageTitle ? `${pageTitle} — ${appName}` : appName
+})
+
 export default router

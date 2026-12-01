@@ -7,6 +7,7 @@
 @layer theme-overrides {
   html {
     font-size: 14px;
+    color-scheme: light dark;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-variant-numeric: tabular-nums;
@@ -18,11 +19,11 @@
   }
 
   :root {
-    /* Emerald Primary */
-    --primary: light-dark(#10b981, #10b981);
-    --primary-ink: light-dark(#059669, #34d399);
+    /* Emerald Primary — #047857 / #059669 ensures >= 4.5:1 contrast with white CTA text */
+    --primary: light-dark(#047857, #059669);
+    --primary-ink: light-dark(#047857, #34d399);
     --primary-foreground: #ffffff;
-    --ring: light-dark(#10b981, #34d399);
+    --ring: light-dark(#059669, #34d399);
 
     /* Airy Neutral Ramp */
     --background: light-dark(#f9fafb, #0b0f0e);
@@ -126,6 +127,8 @@
   select:not([multiple], [size]) {
     height: 2.375rem;
     padding-block: 0;
+    padding-inline-start: 0.75rem;
+    padding-inline-end: 2.25rem;
     border-radius: var(--radius-medium);
     background-color: var(--card);
     border-color: var(--border);
@@ -148,12 +151,44 @@
 
   /* Badges */
   .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     padding: 0.125rem 0.5rem;
     line-height: 1rem;
     border-radius: var(--radius-small);
+    font-size: 0.75rem;
     font-weight: 500;
+    white-space: nowrap;
   }
   .badge:not(.outline) { border: 1px solid transparent; }
+
+  /* Semantic badge tones (used across tables, status indicators, audit logs) */
+  .badge:is([data-status="success"], [data-variant="success"]) {
+    background-color: light-dark(#ecfdf5, rgb(16 185 129 / 0.14));
+    color: light-dark(#047857, #6ee7b7);
+    border-color: light-dark(#a7f3d0, rgb(16 185 129 / 0.28));
+  }
+  .badge:is([data-status="warning"], [data-variant="warning"]) {
+    background-color: light-dark(#fffbeb, rgb(245 158 11 / 0.14));
+    color: light-dark(#b45309, #fcd34d);
+    border-color: light-dark(#fde68a, rgb(245 158 11 / 0.28));
+  }
+  .badge:is([data-status="danger"], [data-status="error"], [data-variant="danger"]) {
+    background-color: light-dark(#fef2f2, rgb(239 68 68 / 0.14));
+    color: light-dark(#b91c1c, #fca5a5);
+    border-color: light-dark(#fecaca, rgb(239 68 68 / 0.28));
+  }
+  .badge:is([data-status="info"], [data-variant="info"]) {
+    background-color: light-dark(#eff6ff, rgb(59 130 246 / 0.14));
+    color: light-dark(#1d4ed8, #93c5fd);
+    border-color: light-dark(#bfdbfe, rgb(59 130 246 / 0.28));
+  }
+  .badge:is([data-status="neutral"], [data-status="secondary"], [data-variant="secondary"], [data-variant="neutral"], [data-label]) {
+    background-color: var(--secondary);
+    color: var(--muted-foreground);
+    border-color: var(--border);
+  }
 
   /* Clean Airy Tables (matching reference) */
   th {
@@ -177,6 +212,9 @@
 
   /* Tabs */
   [role="tablist"] {
+    display: inline-flex;
+    width: fit-content;
+    max-width: 100%;
     gap: 0.125rem;
     background-color: var(--secondary);
     padding: 0.25rem;
@@ -188,6 +226,7 @@
     border-radius: var(--radius-small);
     font-weight: 500;
     font-size: 0.8125rem;
+    white-space: nowrap;
   }
 
   [role="status"].skeleton,
@@ -368,7 +407,7 @@
   [data-widget-icon] {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     width: 2rem; height: 2rem; border-radius: var(--radius-medium);
-    color: var(--widget-accent);
+    color: var(--muted-foreground);
     background-color: var(--faint);
     border: 1px solid var(--border);
   }

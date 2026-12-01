@@ -126,7 +126,7 @@ function deleteBlockedReason(role: Role): string | undefined {
           <template #cell-role="{ item: role }">
             <div class="hstack gap-2">
               <RouterLink :to="`/settings/roles/${role.id}`"><strong>{{ roleLabel(role.name) }}</strong></RouterLink>
-              <span v-if="role.is_system" class="badge" data-label>{{ $t('roles.system') }}</span>
+              <span v-if="role.is_system" class="badge" data-status="info">{{ $t('roles.system') }}</span>
               <span v-if="role.is_default" class="badge" data-label>{{ $t('roles.default') }}</span>
             </div>
             <small v-if="role.description" class="text-light block truncate">{{ role.description }}</small>

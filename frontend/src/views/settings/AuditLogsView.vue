@@ -175,7 +175,10 @@ onMounted(async () => {
           </template>
 
           <template #cell-action="{ item: log }">
-            <span class="badge" data-label>{{ t(`auditLogs.${log.action}`, humanize(log.action)) }}</span>
+            <span
+              class="badge"
+              :data-status="log.action?.includes('create') ? 'success' : log.action?.includes('delete') ? 'danger' : log.action?.includes('update') ? 'info' : 'neutral'"
+            >{{ t(`auditLogs.${log.action}`, humanize(log.action)) }}</span>
           </template>
 
           <template #cell-resource_type="{ item: log }">

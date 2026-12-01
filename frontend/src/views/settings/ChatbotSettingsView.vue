@@ -367,7 +367,7 @@ function removeEscalationUser(userId: string) {
   <div class="flex flex-col h-full">
     <PageHeader :title="$t('chatbotSettings.title')" :description="$t('chatbotSettings.subtitle')" :icon="Bot" />
     <div class="flex-1 scroll-y p-4">
-      <div class="container">
+      <div class="container" style="max-width: 52rem;">
         <ot-tabs>
           <div role="tablist">
             <button type="button" role="tab">

@@ -216,7 +216,7 @@ const statTiles = computed(() => {
       icon: Clock,
       label: t('agentAnalytics.avgResolutionTime'),
       value: formatMinutes(all ? (a.summary?.avg_resolution_mins ?? 0) : (a.my_stats?.avg_resolution_mins ?? 0)),
-      hint: t('agentAnalytics.timeToResolve')
+      hint: t('agentAnalytics.completedConversations')
     },
     isAllAgents.value
       ? {

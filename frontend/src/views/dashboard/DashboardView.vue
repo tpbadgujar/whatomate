@@ -858,19 +858,20 @@ onMounted(() => {
                 class="unstyled vstack gap-2 scroll-y flex-1 min-h-0"
                 data-widget-rows
               >
-                <li v-for="row in widgetData[widget.id]?.table_rows" :key="row.id" class="hstack gap-2" data-widget-row>
+                <li v-for="row in widgetData[widget.id]?.table_rows" :key="row.id" class="hstack gap-2 min-w-0" data-widget-row>
                   <figure data-variant="avatar" :data-direction="row.direction" :aria-label="row.label">
                     <abbr :title="row.label">{{ row.label.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() }}</abbr>
                   </figure>
                   <div class="flex-1 min-w-0">
-                    <div class="hstack items-center justify-between gap-2">
+                    <div class="hstack items-center justify-between gap-2 min-w-0">
                       <strong class="truncate">{{ row.label }}</strong>
                       <small class="text-light hstack items-center gap-1 shrink-0">
+                        <span v-if="row.direction" class="text-light">{{ row.direction === 'incoming' ? 'In' : 'Out' }} ·</span>
                         <Clock :size="12" />
                         {{ formatTime(row.created_at) }}
                       </small>
                     </div>
-                    <p class="text-light truncate">{{ row.sub_label }}</p>
+                    <p class="text-light truncate" style="display: block; max-width: 100%;">{{ row.sub_label }}</p>
                     <!-- Direction shows in the avatar colour; only a failed send needs a badge. -->
                     <span v-if="row.status === 'failed'" class="badge" data-status="danger">{{ $t('common.failed') }}</span>
                   </div>

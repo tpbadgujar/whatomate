@@ -193,10 +193,7 @@ function getDisplayName(contact: Contact): string {
           @page-change="handlePageChange"
         >
           <template #cell-profile_name="{ item: contact }">
-            <div class="vstack">
-              <RouterLink :to="`/contacts/${contact.id}`"><strong>{{ getDisplayName(contact) }}</strong></RouterLink>
-              <small v-if="contact.last_message_preview" class="text-light truncate">{{ contact.last_message_preview }}</small>
-            </div>
+            <RouterLink :to="`/contacts/${contact.id}`"><strong>{{ getDisplayName(contact) }}</strong></RouterLink>
           </template>
           <template #cell-phone_number="{ item: contact }">
             <span class="text-light">{{ contact.phone_number }}</span>
@@ -209,7 +206,10 @@ function getDisplayName(contact: Contact): string {
             </div>
           </template>
           <template #cell-last_message_at="{ item: contact }">
-            <span class="text-light">{{ contact.last_message_at ? formatDate(contact.last_message_at) : $t('contacts.never') }}</span>
+            <div class="vstack" style="max-width: 18rem;">
+              <span class="text-light">{{ contact.last_message_at ? formatDate(contact.last_message_at) : $t('contacts.never') }}</span>
+              <small v-if="contact.last_message_preview" class="text-light truncate" style="display: block;">{{ contact.last_message_preview }}</small>
+            </div>
           </template>
           <template #cell-created_at="{ item: contact }">
             <span class="text-light">{{ formatDate(contact.created_at) }}</span>

@@ -294,9 +294,9 @@ onMounted(() => {
     <div v-else class="flex-1 scroll-y p-4">
       <div class="container vstack gap-6">
         <!-- Info Card -->
-        <div role="alert">
-          <strong class="hstack gap-2"><Info :size="16" /> {{ $t('sso.configuration') }}</strong>
-          {{ $t('sso.configurationDesc') }}
+        <div role="alert" class="vstack gap-1">
+          <strong class="hstack items-center gap-2"><Info :size="16" class="shrink-0" /> {{ $t('sso.configuration') }}</strong>
+          <span>{{ $t('sso.configurationDesc') }}</span>
         </div>
 
         <!-- Require SSO -->
@@ -321,12 +321,12 @@ onMounted(() => {
         <div class="row">
           <div v-for="(config, key) in providerConfigs" :key="key" class="col-4">
             <article class="card">
-              <header class="hstack justify-between">
-                <div class="hstack gap-2">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <header class="hstack items-start justify-between gap-2">
+                <div class="hstack items-start gap-3 min-w-0">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="shrink-0" style="margin-top: 0.125rem;">
                     <path :d="config.icon" />
                   </svg>
-                  <div>
+                  <div class="min-w-0">
                     <h3>{{ config.name }}</h3>
                     <small class="text-light">{{ config.description }}</small>
                   </div>
@@ -349,8 +349,8 @@ onMounted(() => {
                   {{ getConfiguredProvider(key)?.allowed_domains }}
                 </small>
               </div>
-              <footer class="hstack gap-2">
-                <button type="button" class="outline small flex-1" @click="openEditDialog(key)">
+              <footer class="hstack justify-between gap-2">
+                <button type="button" class="outline small" @click="openEditDialog(key)">
                   <Settings2 :size="16" />
                   {{ getConfiguredProvider(key) ? $t('sso.configure') : $t('sso.setUp') }}
                 </button>

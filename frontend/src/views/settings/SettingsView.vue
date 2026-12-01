@@ -287,7 +287,7 @@ function togglePlayAudio(type: 'hold_music' | 'ringback') {
   <div class="flex flex-col h-full">
     <PageHeader :title="$t('settings.title')" :description="$t('settings.subtitle')" :icon="Settings" />
     <div class="flex-1 scroll-y p-4">
-      <div class="container">
+      <div class="container" style="max-width: 52rem;">
         <ot-tabs>
           <div role="tablist">
             <button type="button" role="tab">
@@ -355,7 +355,7 @@ function togglePlayAudio(type: 'hold_music' | 'ringback') {
                         <button type="button" class="outline small" :aria-busy="isSavingLogo" :disabled="isSavingLogo" @click="logoInput?.click()">
                           <Upload :size="14" /> {{ $t('common.upload') }}
                         </button>
-                        <button v-if="orgLogo" type="button" class="ghost small" :disabled="isSavingLogo" @click="saveLogo('')">
+                        <button v-if="orgLogo" type="button" class="outline small" data-variant="danger" :disabled="isSavingLogo" @click="saveLogo('')">
                           {{ $t('common.remove') }}
                         </button>
                         <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden :aria-label="$t('settings.organizationLogo')" @change="onLogoPicked">
@@ -374,7 +374,7 @@ function togglePlayAudio(type: 'hold_music' | 'ringback') {
               <small data-hint>{{ $t('settings.maskPhoneNumbersDesc') }}</small>
             </label>
             <div v-if="canWriteGeneral" class="hstack justify-end">
-              <button type="button" class="outline small" :aria-busy="isSubmitting" :disabled="isSubmitting" @click="saveGeneralSettings">
+              <button type="button" class="small" :aria-busy="isSubmitting" :disabled="isSubmitting" @click="saveGeneralSettings">
                 {{ $t('settings.save') }}
               </button>
             </div>
@@ -409,7 +409,7 @@ function togglePlayAudio(type: 'hold_music' | 'ringback') {
                 />
               </label>
             <div class="hstack justify-end">
-              <button type="button" class="outline small" :aria-busy="isSubmitting" :disabled="isSubmitting" @click="saveGeneralSettings">
+              <button type="button" class="small" :aria-busy="isSubmitting" :disabled="isSubmitting" @click="saveGeneralSettings">
                 {{ $t('settings.save') }}
               </button>
             </div>

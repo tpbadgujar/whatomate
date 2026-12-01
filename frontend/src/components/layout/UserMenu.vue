@@ -158,17 +158,17 @@ const closeMenu = () => menu.value?.hidePopover()
 
 <template>
   <ot-dropdown>
-    <button type="button" class="outline small" style="height: 2.375rem; padding: 0.25rem 0.625rem; gap: 0.5rem; border-radius: 9999px;" :popovertarget="menuId" :aria-label="$t('userMenu.userMenu')">
-      <figure data-variant="avatar" class="small" style="width: 1.75rem; height: 1.75rem; font-size: 0.7rem;">
+    <button type="button" class="outline small" style="min-height: 2.375rem; height: auto; padding: 0.25rem 0.625rem; gap: 0.5rem; border-radius: 9999px;" :popovertarget="menuId" :aria-label="$t('userMenu.userMenu')">
+      <figure data-variant="avatar" class="small" style="width: 1.75rem; height: 1.75rem; font-size: 0.7rem; flex-shrink: 0;">
         <abbr>{{ getInitials(authStore.user?.full_name || 'U') }}</abbr>
       </figure>
-      <span class="vstack min-w-0" style="text-align: start; line-height: 1.15;">
-        <span class="truncate" style="max-width: 9rem; font-weight: 500; font-size: 0.75rem;">{{ authStore.user?.full_name }}</span>
-        <small class="truncate text-light" style="max-width: 9rem; font-size: 0.6875rem;">
+      <span class="vstack min-w-0" style="text-align: start; line-height: 1.2; gap: 0.0625rem;">
+        <span class="truncate" style="max-width: 7.5rem; font-weight: 500; font-size: 0.75rem;">{{ authStore.user?.full_name }}</span>
+        <small class="truncate text-light" style="max-width: 7.5rem; font-size: 0.6875rem;">
           {{ authStore.isAvailable ? $t('userMenu.available') : $t('userMenu.away') }}
         </small>
       </span>
-      <ChevronDown :size="13" class="text-light" aria-hidden="true" />
+      <ChevronDown :size="13" class="text-light shrink-0" aria-hidden="true" />
     </button>
     <div :id="menuId" ref="menu" popover>
       <div class="vstack gap-2 p-4">

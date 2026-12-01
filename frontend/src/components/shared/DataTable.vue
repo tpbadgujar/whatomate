@@ -158,7 +158,7 @@ function getRowKey(item: T, index: number): string {
   >
     <!-- data-stack: on phones each row becomes a card of "label: value" lines (layout.css). -->
     <table data-stack>
-      <thead>
+      <thead v-if="isLoading || sortedItems.length > 0">
         <tr>
           <th
             v-for="col in columns"
