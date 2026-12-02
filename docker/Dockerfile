@@ -60,9 +60,9 @@ FROM debian:bookworm-slim
 
 WORKDIR /app
 
-# Install runtime dependencies
+# Install runtime dependencies (transcoding: ffmpeg, opus-tools)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates tzdata \
+    ca-certificates tzdata ffmpeg opus-tools \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy binary from builder
